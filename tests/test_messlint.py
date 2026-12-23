@@ -2,10 +2,12 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from messlint.cli import main, render_json, render_md, render_text
-from messlint.engine import apply_plan, rename_plan, scan, suggest_name, undo_plan
+from messlint.engine import apply_plan, is_reserved_name, rename_plan, scan, suggest_name, undo_plan
 
 
 def make(tmp, name, content="x"):
@@ -46,13 +48,26 @@ def test_copy_suffix_suggestion(tmp_path):
     assert suggest_name(p, "demo", p.stat().st_mtime) == "合同.pdf"
 
 
+def test_reserved_names_without_creating_files():
+    # Windows forbids ordinary creation of these names; the pure check runs everywhere.
+    for name in ("CON", "con.txt", "NUL.tar.gz", "COM1.txt", "LPT9", "COM¹.log", "LPT³.txt"):
+        assert is_reserved_name(name), name
+        p = Path(name)
+        assert suggest_name(p, "demo", 0).startswith("_"), name
+    for name in ("CONTRACT.txt", "COM10.txt", "LPT0.txt", "report.CON.txt", "com4-notes.txt"):
+        assert not is_reserved_name(name), name
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Native Windows cannot create these files")
 def test_illegal_and_reserved(tmp_path):
-    make(tmp_path, "a:b?.txt") if sys.platform != "win32" else None
+    make(tmp_path, "a:b?.txt")
     make(tmp_path, "CON.txt")
+    make(tmp_path, "NUL.tar.gz")
+    make(tmp_path, "COM¹.log")
     rep = scan(tmp_path)
-    assert "保留名" in cats(rep)
-    if sys.platform != "win32":
-        assert "非法字符" in cats(rep)
+    assert "非法字符" in cats(rep)
+    findings = {Path(f.path).name: f.suggestion for f in rep.findings if f.category == "保留名"}
+    assert findings == {"CON.txt": "_CON.txt", "NUL.tar.gz": "_NUL.tar.gz", "COM¹.log": "_COM¹.log"}
 
 
 def test_temp_empty_and_no_ext(tmp_path):
