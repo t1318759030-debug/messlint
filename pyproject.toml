@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "messlint"
+version = "0.1.0"
+description = "MessLint 文件夹体检：纯本地、零依赖的文件夹命名检查 CLI（最终版/副本/默认名/同名多处/非法字符，带安全改名清单与撤销）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+messlint = "messlint.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["messlint*"]
