@@ -12,7 +12,7 @@ A local-first, zero-dependency folder-naming auditor: version chaos ("final / co
 
 ## 安装与使用
 
-需要 Python ≥ 3.10，无第三方依赖。
+需要 Python ≥ 3.10，无第三方依赖。命令行重定向到文件或管道时，输出统一使用 UTF-8（含中文）。
 
 ```bash
 git clone https://github.com/t1318759030-debug/messlint

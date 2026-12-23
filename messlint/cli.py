@@ -65,6 +65,13 @@ def render_json(rep: Report) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        # Redirected Windows streams may default to a legacy code page that
+        # cannot encode our Chinese help and reports. Keep terminal encoding
+        # intact; make redirected CLI output consistently UTF-8.
+        for stream in (sys.stdout, sys.stderr):
+            if isinstance(stream, io.TextIOWrapper) and not stream.isatty():
+                stream.reconfigure(encoding="utf-8", errors="backslashreplace")
     ap = argparse.ArgumentParser(prog="messlint", description="MessLint 文件夹体检：查最终版/副本/默认名/同名多处/非法字符，只读报告，默认不改任何文件")
     ap.add_argument("path", nargs="?", default=".", help="要体检的文件夹（或单个文件），默认当前目录")
     ap.add_argument("--format", choices=["text", "md", "json"], default="text")

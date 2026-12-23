@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -168,3 +170,25 @@ def test_cli_plan_csv(tmp_path):
     text = out.read_text(encoding="utf-8-sig")
     assert "原路径" in text and "新建文本文档" in text
     assert (tmp_path / "新建文本文档.txt").exists()  # plan does not rename
+
+
+def test_cli_redirected_unicode_output(tmp_path):
+    # Simulate a Windows runner with an English ANSI code page, even on Linux.
+    env = dict(os.environ, PYTHONIOENCODING="cp1252")
+    cmd = [sys.executable, "-m", "messlint"]
+    repo = Path(__file__).resolve().parents[1]
+    help_result = subprocess.run(cmd + ["--help"], cwd=repo, env=env, capture_output=True)
+    assert help_result.returncode == 0
+    assert "文件夹体检" in help_result.stdout.decode("utf-8")
+
+    make(tmp_path, "20261201-合同.pdf")
+    report = subprocess.run(cmd + [str(tmp_path), "--format", "json"],
+                            cwd=repo, env=env, capture_output=True)
+    assert report.returncode == 0
+    data = json.loads(report.stdout.decode("utf-8"))
+    assert data["files"] == 1 and "合同.pdf" in data["largest"][0]["path"]
+
+    missing = subprocess.run(cmd + [str(tmp_path / "不存在")],
+                             cwd=repo, env=env, capture_output=True)
+    assert missing.returncode == 2
+    assert "路径不存在" in missing.stderr.decode("utf-8")
