@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
+RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"{prefix}{i}" for prefix in ("COM", "LPT") for i in "123456789¹²³"}
 ILLEGAL = set('<>:"/\\|?*')
 DEFAULT_STEM = re.compile(
     r"^(新建|未命名|无标题|untitled|new\s*(file|document|folder)|document|新建文本文档|新建文件夹|新建\s*microsoft)",
@@ -56,11 +56,16 @@ class Report:
         return max(0, round(100 - c["error"] * 5 - c["warn"] * 2 - c["info"] * 0.5))
 
 
+def is_reserved_name(name: str) -> bool:
+    """Windows device names remain reserved even with one or more extensions."""
+    return name.split(".", 1)[0].rstrip(" ").upper() in RESERVED
+
+
 def _clean_stem(stem: str) -> str:
     s = "".join("-" if ch in ILLEGAL or ord(ch) < 32 else ch for ch in stem)
     s = COPY_SUFFIX.sub("", s)
     s = re.sub(r"\s+", " ", s).strip(" .")
-    if s.upper().split(".")[0] in RESERVED:
+    if is_reserved_name(s):
         s = "_" + s
     return s
 
@@ -146,9 +151,9 @@ def scan(root: Path, recursive: bool = True, include_hidden: bool = False,
             rep.findings.append(Finding("error", "非法字符", rel,
                 f"含 Windows 不允许的字符 {' '.join(illegal)}，发给别人/拷到 Windows 会失败",
                 suggest_name(p, p.parent.name, mtime)))
-        if stem.upper() in RESERVED:
+        if is_reserved_name(name):
             rep.findings.append(Finding("error", "保留名", rel,
-                f"“{stem}”是 Windows 保留名，Windows 上建不了/打不开",
+                f"“{name}”含 Windows 保留名，Windows 上建不了/打不开",
                 suggest_name(p, p.parent.name, mtime)))
         if name != name.strip() or name.endswith("."):
             rep.findings.append(Finding("error", "首尾空格或点", rel,
